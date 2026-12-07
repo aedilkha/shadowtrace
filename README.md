@@ -60,8 +60,11 @@ Détails : [docs/architecture.md](docs/architecture.md).
 
 ## Installation en un double-clic (PC Windows, 16 Go de RAM)
 
-1. Télécharge **[INSTALL.bat](https://github.com/aedilkha/shadowtrace/releases/latest/download/INSTALL.bat)**.
-2. Double-clique dessus, accepte la demande administrateur (et l'avertissement SmartScreen : « Informations complémentaires » > « Exécuter quand même »).
+1. Télécharge **[le projet en ZIP](https://github.com/aedilkha/shadowtrace/archive/refs/heads/main.zip)** et extrais-le (clic droit > « Extraire tout »).
+2. Double-clique sur **`INSTALL.bat`**, accepte la demande administrateur (et l'avertissement SmartScreen : « Informations complémentaires » > « Exécuter quand même »).
+
+   Alternative sans ZIP : PowerShell **en administrateur**, puis
+   `irm https://raw.githubusercontent.com/aedilkha/shadowtrace/main/bootstrap.ps1 -OutFile $env:TEMP\st.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\st.ps1`
 3. Laisse tourner (1 à 2 h la première fois, surtout des téléchargements). À la fin, le dashboard Wazuh s'ouvre tout seul.
 
 Ce que fait `INSTALL.bat` ([bootstrap.ps1](bootstrap.ps1)) :

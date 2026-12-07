@@ -5,7 +5,7 @@ Durée : ~20 minutes. Note l'heure de début : elle sert à filtrer le dashboard
 **Avant de commencer**
 - Snapshots pris : `wazuh-ready` (VM Ubuntu) et `win-ready` (VM Windows). Après la démo, tu restaures `win-ready` pour rejouer à l'identique.
 - Dashboard Wazuh ouvert sur l'hôte : `https://localhost:8443` > *Threat Hunting*, filtre `rule.groups: shadowtrace`.
-- Le repo est cloné dans les **deux** VM (`git clone https://github.com/aedilkha/shadowtrace`).
+- Installé avec `INSTALL.bat` : le repo est déjà monté dans les deux VM, `/vagrant` sur Ubuntu et `C:\vagrant` sur Windows (ouvre un terminal sur la VM Ubuntu avec `vagrant ssh wazuh` depuis `C:\ShadowTrace-lab`). Le serveur « attaquant » tourne déjà en service : l'étape 0 est faite, suis-le avec `sudo journalctl -u shadowtrace-exfil-sink -f`.
 
 ## Vue d'ensemble
 

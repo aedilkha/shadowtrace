@@ -26,7 +26,7 @@ ShadowTrace montre comment un SOC :
 
 ```mermaid
 flowchart LR
-  subgraph HOST["PC de bureau (16 Go RAM) · VirtualBox"]
+  subgraph HOST["PC de bureau (16 Go RAM) · VirtualBox + Vagrant"]
     subgraph WIN["VM Windows 11 · WS-FIN-042 · 10.10.10.20"]
       U[Utilisateur] --> B[Navigateur]
       U --> AG[invoice_agent.py]
@@ -58,21 +58,33 @@ Détails : [docs/architecture.md](docs/architecture.md).
 
 > **Sécurité du lab :** l'exfiltration part vers une VM du labo (`exfil-relay.lab`), jamais vers Internet. Les données clients sont **100 % factices** (générées par script).
 
-## Démarrage rapide (sur le PC de bureau)
+## Installation en un double-clic (PC Windows, 16 Go de RAM)
 
-| Étape | Où | Commande / doc |
+1. Télécharge **[INSTALL.bat](https://github.com/aedilkha/shadowtrace/releases/latest/download/INSTALL.bat)**.
+2. Double-clique dessus, accepte la demande administrateur (et l'avertissement SmartScreen : « Informations complémentaires » > « Exécuter quand même »).
+3. Laisse tourner (1 à 2 h la première fois, surtout des téléchargements). À la fin, le dashboard Wazuh s'ouvre tout seul.
+
+Ce que fait `INSTALL.bat` ([bootstrap.ps1](bootstrap.ps1)) :
+
+| | Étape | Détail |
 |---|---|---|
-| 0. Prérequis + VirtualBox + réseau du lab | Hôte | [docs/01-host-setup.md](docs/01-host-setup.md) · `infra/virtualbox/create-lab-network.ps1` |
-| 1. VM Ubuntu + Wazuh | VM Ubuntu | `sudo bash infra/wazuh/install-wazuh-docker.sh` |
-| 2. Règles ShadowTrace | VM Ubuntu | `sudo bash infra/wazuh/deploy-rules.sh` |
-| 3. VM Windows : Sysmon | VM Windows (admin) | `.\infra\windows\01-install-sysmon.ps1` |
-| 4. VM Windows : agent Wazuh | VM Windows (admin) | `.\infra\windows\02-install-wazuh-agent.ps1 -Manager 10.10.10.10` |
-| 5. VM Windows : scénario (Ollama, Python, données) | VM Windows (admin) | `.\infra\windows\03-prepare-scenario.ps1` |
-| 6. Rejouer l'attaque | Les deux VM | [scenario/RUNBOOK.md](scenario/RUNBOOK.md) |
-| 7. Enquêter + rapport | Dashboard Wazuh | [reports/incident-report-template.md](reports/incident-report-template.md) |
-| 8. Rejouer en 3D | Navigateur | `python tools/wazuh_to_3d.py` puis ouvrir `viz/shadowtrace-3d.html` |
+| 1 | Vérifie le PC | RAM, virtualisation BIOS, ~90 Go libres, Hyper-V |
+| 2 | Installe les outils | Git, VirtualBox 7.1, Vagrant 2.4 (versions compatibles entre elles) |
+| 3 | Clone le repo | dans `C:\ShadowTrace-lab` (ou le met à jour) |
+| 4 | Crée les 2 VM ([Vagrantfile](Vagrantfile)) | **wazuh** : Ubuntu + Wazuh Docker + règles ShadowTrace + serveur « attaquant ». **WS-FIN-042** : Windows 11 + Sysmon + agent Wazuh + Python + Ollama + données factices |
+| 5 | Raccourcis bureau | Dashboard, Démarrer le lab, Arrêter le lab, Projet |
 
-Guide pas à pas complet : [docs/02-lab-build.md](docs/02-lab-build.md).
+Relançable sans risque : en cas d'erreur, relance `INSTALL.bat`, ce qui est déjà fait est sauté. Journal : `C:\ShadowTrace-lab-install.log`.
+
+| Après l'installation | |
+|---|---|
+| Dashboard Wazuh | https://localhost:8443 (`admin` / `SecretPassword`) |
+| VM Windows | fenêtre VirtualBox `st-ws-fin-042` (`vagrant` / `vagrant`) |
+| Rejouer l'attaque | [scenario/RUNBOOK.md](scenario/RUNBOOK.md) |
+| Rapport | [reports/incident-report-template.md](reports/incident-report-template.md) |
+| Rejeu 3D | `python tools/wazuh_to_3d.py` puis `viz/shadowtrace-3d.html` |
+
+Installation manuelle, étape par étape (pour comprendre ce que fait l'automatisation) : [docs/01-host-setup.md](docs/01-host-setup.md) puis [docs/02-lab-build.md](docs/02-lab-build.md).
 
 ## Détections
 
@@ -96,7 +108,11 @@ Règles : [rules/shadowtrace_rules.xml](rules/shadowtrace_rules.xml) · Mapping 
 ```
 shadowtrace/
 ├── docs/                  # architecture, installation, plan, mapping MITRE
+├── INSTALL.bat           # installation en un double-clic
+├── bootstrap.ps1         # ce que lance INSTALL.bat
+├── Vagrantfile           # définition des 2 VM
 ├── infra/
+│   ├── vagrant/           # provisioning automatique des VM
 │   ├── virtualbox/        # réseau du lab (PowerShell, sur l'hôte)
 │   ├── wazuh/             # install Wazuh Docker + déploiement des règles (VM Ubuntu)
 │   └── windows/           # Sysmon, agent Wazuh, préparation du scénario (VM Windows)

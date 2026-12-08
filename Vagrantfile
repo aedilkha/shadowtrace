@@ -9,9 +9,28 @@
 
 WAZUH_RAM = (ENV["ST_WAZUH_RAM"] || 5120).to_i
 WIN_RAM   = (ENV["ST_WIN_RAM"]   || 5120).to_i
+VM_FOLDER = ENV["ST_VM_FOLDER"]   # ex. D:\ShadowTrace-data\VMs (fixé par bootstrap.ps1)
 
 Vagrant.configure("2") do |config|
   config.vm.box_check_update = false
+
+  # Place les disques des VM dans VM_FOLDER sans changer le dossier par défaut de VirtualBox
+  if VM_FOLDER
+    config.trigger.before :up do |t|
+      t.ruby do |env, machine|
+        next if machine.id
+        vbm = Vagrant::Util::Platform.windows? ? File.join(ENV["ProgramFiles"] || "C:/Program Files", "Oracle", "VirtualBox", "VBoxManage.exe") : "VBoxManage"
+        $st_old_folder ||= `"#{vbm}" list systemproperties`[/Default machine folder:\s*(.+)$/, 1].to_s.strip
+        system(%Q("#{vbm}" setproperty machinefolder "#{VM_FOLDER}"))
+      end
+    end
+    config.trigger.after :up do |t|
+      t.ruby do |env, machine|
+        vbm = Vagrant::Util::Platform.windows? ? File.join(ENV["ProgramFiles"] || "C:/Program Files", "Oracle", "VirtualBox", "VBoxManage.exe") : "VBoxManage"
+        system(%Q("#{vbm}" setproperty machinefolder "#{$st_old_folder}")) if $st_old_folder && !$st_old_folder.empty?
+      end
+    end
+  end
 
   # ---------------------------------------------------------------- SIEM
   config.vm.define "wazuh", primary: true do |w|

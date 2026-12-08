@@ -11,7 +11,8 @@
   Journal complet : C:\ShadowTrace-lab-install.log
 #>
 param(
-  [string]$InstallDir = "C:\ShadowTrace-lab",
+  [string]$DataDrive  = "",          # ex. "D:" ; vide = C: si assez de place, sinon le disque qui a le plus de place
+  [string]$InstallDir = "",
   [string]$RepoUrl    = "https://github.com/aedilkha/shadowtrace.git",
   [switch]$SkipChecks
 )
@@ -62,11 +63,22 @@ Write-Host @"
 Step 1 "Vérification du PC"
 $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
 $cpu   = Get-CimInstance Win32_Processor | Select-Object -First 1
-$freeGB = [math]::Round((Get-PSDrive C).Free / 1GB)
-Write-Host "  RAM : $ramGB Go | Disque C: libre : $freeGB Go | CPU : $($cpu.Name)"
+# Choix du disque pour les VM (~80 Go). Les programmes restent sur C:.
+$drives = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Object { [pscustomobject]@{ Name = $_.DeviceID; FreeGB = [math]::Round($_.FreeSpace / 1GB) } }
+if (-not $DataDrive) {
+  $c = $drives | Where-Object Name -eq "C:"
+  if ($c.FreeGB -ge 80) { $DataDrive = "C:" } else { $DataDrive = ($drives | Sort-Object FreeGB -Descending | Select-Object -First 1).Name }
+}
+$DataDrive = $DataDrive.TrimEnd("\")
+$freeGB = ($drives | Where-Object Name -eq $DataDrive).FreeGB
+if (-not $InstallDir) { $InstallDir = "$DataDrive\ShadowTrace-lab" }
+Write-Host "  RAM : $ramGB Go | CPU : $($cpu.Name)"
+Write-Host "  Disques : $(($drives | ForEach-Object { "$($_.Name) $($_.FreeGB) Go libres" }) -join ' | ')"
+Write-Host "  -> Lab installé sur $DataDrive ($InstallDir)"
 if (-not $SkipChecks) {
-  if ($ramGB -lt 15) { Warn "Moins de 16 Go de RAM : on réduit la VM Windows à 4 Go."; $env:ST_WIN_RAM = "4096"; $env:ST_WAZUH_RAM = "4096" }
-  if ($freeGB -lt 80) { Warn "Il faut ~80 Go libres sur C: (image Windows ~20 Go + VM Windows ~35 Go + VM Wazuh ~15 Go). Libère de la place puis relance."; Stop-Transcript; exit 1 }
+  if ($ramGB -lt 15) { Warn "Moins de 16 Go de RAM : on réduit les VM à 4 Go."; $env:ST_WIN_RAM = "4096"; $env:ST_WAZUH_RAM = "4096" }
+  if ($freeGB -lt 70) { Warn "Il faut au moins 70 Go libres sur $DataDrive (idéalement 90 : image Windows ~20 Go + VM Windows ~35 Go + VM Wazuh ~15 Go). Libère de la place puis relance."; Stop-Transcript; exit 1 }
+  if ($freeGB -lt 90) { Warn "$freeGB Go libres sur $DataDrive : ça passe, mais c'est juste. Évite d'installer autre chose sur ce disque pendant l'installation." }
   if (-not $cpu.VirtualizationFirmwareEnabled -and -not (Get-CimInstance Win32_ComputerSystem).HypervisorPresent) {
     Warn "La virtualisation est DÉSACTIVÉE dans le BIOS. Redémarre, entre dans le BIOS (Suppr/F2), active 'Intel VT-x' ou 'AMD SVM', puis relance INSTALL.bat."
     Stop-Transcript; exit 1
@@ -119,6 +131,12 @@ Ok "Projet dans $InstallDir"
 
 # ------------------------------------------------------------------ 4. VM
 Step 4 "Création des VM (la VM Windows est grosse : ~20 Go à télécharger la première fois)"
+# Images Vagrant et disques des VM sur le disque choisi (pas sur C: si on a choisi un autre disque)
+$env:VAGRANT_HOME = "$DataDrive\ShadowTrace-data\vagrant.d"
+[Environment]::SetEnvironmentVariable("VAGRANT_HOME", $env:VAGRANT_HOME, "User")
+New-Item -ItemType Directory -Force -Path $env:VAGRANT_HOME, "$DataDrive\ShadowTrace-data\VMs" | Out-Null
+$env:ST_VM_FOLDER = "$DataDrive\ShadowTrace-data\VMs"
+Ok "Images Vagrant : $env:VAGRANT_HOME | Disques des VM : $env:ST_VM_FOLDER"
 Push-Location $InstallDir
 $ErrorActionPreference = "Continue"     # Vagrant écrit des infos sur stderr
 foreach ($vm in "wazuh", "win") {
@@ -138,8 +156,8 @@ Ok "VM wazuh + WS-FIN-042 prêtes"
 Step 5 "Raccourcis sur le bureau"
 $desk = [Environment]::GetFolderPath("Desktop")
 Set-Content "$desk\ShadowTrace - Dashboard Wazuh.url" "[InternetShortcut]`r`nURL=https://localhost:8443"
-Set-Content "$desk\ShadowTrace - Demarrer le lab.bat"  "@echo off`r`ncd /d $InstallDir`r`nvagrant up`r`nstart https://localhost:8443`r`npause"
-Set-Content "$desk\ShadowTrace - Arreter le lab.bat"   "@echo off`r`ncd /d $InstallDir`r`nvagrant halt`r`npause"
+Set-Content "$desk\ShadowTrace - Demarrer le lab.bat"  "@echo off`r`nset VAGRANT_HOME=$env:VAGRANT_HOME`r`nset ST_VM_FOLDER=$env:ST_VM_FOLDER`r`ncd /d $InstallDir`r`nvagrant up`r`nstart https://localhost:8443`r`npause"
+Set-Content "$desk\ShadowTrace - Arreter le lab.bat"   "@echo off`r`nset VAGRANT_HOME=$env:VAGRANT_HOME`r`ncd /d $InstallDir`r`nvagrant halt`r`npause"
 $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$desk\ShadowTrace - Projet.lnk"); $lnk.TargetPath = $InstallDir; $lnk.Save()
 Ok "4 raccourcis créés"
 

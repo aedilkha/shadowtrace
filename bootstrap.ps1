@@ -137,6 +137,10 @@ $env:VAGRANT_HOME = "$DataDrive\ShadowTrace-data\vagrant.d"
 New-Item -ItemType Directory -Force -Path $env:VAGRANT_HOME, "$DataDrive\ShadowTrace-data\VMs" | Out-Null
 $env:ST_VM_FOLDER = "$DataDrive\ShadowTrace-data\VMs"
 Ok "Images Vagrant : $env:VAGRANT_HOME | Disques des VM : $env:ST_VM_FOLDER"
+# VirtualBox ne supporte pas deux services VBoxSVC (un normal + un admin) en même temps : E_ACCESSDENIED.
+# On ferme toute instance déjà ouverte pour que tout passe par le même service (celui de ce script admin).
+Get-Process VirtualBox, VirtualBoxVM, VBoxSVC, VBoxSDS -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep 3
 Push-Location $InstallDir
 $ErrorActionPreference = "Continue"     # Vagrant écrit des infos sur stderr
 foreach ($vm in "wazuh", "win") {

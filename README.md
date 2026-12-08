@@ -71,7 +71,7 @@ Ce que fait `INSTALL.bat` ([bootstrap.ps1](bootstrap.ps1)) :
 
 | | Étape | Détail |
 |---|---|---|
-| 1 | Vérifie le PC | RAM, virtualisation BIOS, ~90 Go libres, Hyper-V |
+| 1 | Vérifie le PC | RAM, virtualisation BIOS, ~80 Go libres, Hyper-V |
 | 2 | Installe les outils | Git, VirtualBox 7.1, Vagrant 2.4 (versions compatibles entre elles) |
 | 3 | Clone le repo | dans `C:\ShadowTrace-lab` (ou le met à jour) |
 | 4 | Crée les 2 VM ([Vagrantfile](Vagrantfile)) | **wazuh** : Ubuntu + Wazuh Docker + règles ShadowTrace + serveur « attaquant ». **WS-FIN-042** : Windows 11 + Sysmon + agent Wazuh + Python + Ollama + données factices |

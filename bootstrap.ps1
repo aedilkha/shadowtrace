@@ -19,9 +19,16 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference    = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-# Versions testées ensemble (Vagrant 2.4.3 supporte VirtualBox 7.1)
+# VirtualBox n'est installé que s'il manque (une version déjà présente, ex. 7.2, est gardée).
+# Vagrant : dernière version publiée (la 7.2 de VirtualBox demande Vagrant >= 2.4.8), repli sur 2.4.9.
 $VBoxUrl    = "https://download.virtualbox.org/virtualbox/7.1.4/VirtualBox-7.1.4-165100-Win.exe"
-$VagrantUrl = "https://releases.hashicorp.com/vagrant/2.4.3/vagrant_2.4.3_windows_amd64.msi"
+$VagrantVer = "2.4.9"
+try {
+  $vers = (Invoke-RestMethod "https://releases.hashicorp.com/vagrant/index.json" -UseBasicParsing).versions.PSObject.Properties.Name |
+          Where-Object { $_ -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_ }
+  if ($vers) { $VagrantVer = $vers[-1] }
+} catch { }
+$VagrantUrl = "https://releases.hashicorp.com/vagrant/$VagrantVer/vagrant_${VagrantVer}_windows_amd64.msi"
 $GitUrl     = "https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe"
 $VcRedist   = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
 
@@ -59,7 +66,7 @@ $freeGB = [math]::Round((Get-PSDrive C).Free / 1GB)
 Write-Host "  RAM : $ramGB Go | Disque C: libre : $freeGB Go | CPU : $($cpu.Name)"
 if (-not $SkipChecks) {
   if ($ramGB -lt 15) { Warn "Moins de 16 Go de RAM : on réduit la VM Windows à 4 Go."; $env:ST_WIN_RAM = "4096"; $env:ST_WAZUH_RAM = "4096" }
-  if ($freeGB -lt 90) { Warn "Il faut ~90 Go libres sur C: (VM Windows ~40 Go, Wazuh ~20 Go, images ~25 Go). Libère de la place puis relance."; Stop-Transcript; exit 1 }
+  if ($freeGB -lt 80) { Warn "Il faut ~80 Go libres sur C: (image Windows ~20 Go + VM Windows ~35 Go + VM Wazuh ~15 Go). Libère de la place puis relance."; Stop-Transcript; exit 1 }
   if (-not $cpu.VirtualizationFirmwareEnabled -and -not (Get-CimInstance Win32_ComputerSystem).HypervisorPresent) {
     Warn "La virtualisation est DÉSACTIVÉE dans le BIOS. Redémarre, entre dans le BIOS (Suppr/F2), active 'Intel VT-x' ou 'AMD SVM', puis relance INSTALL.bat."
     Stop-Transcript; exit 1

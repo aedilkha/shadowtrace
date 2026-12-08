@@ -21,7 +21,9 @@ while IFS= read -r line; do
   expected=$(jq -r '.expect' <<<"$line")
   name=$(jq -r '.name' <<<"$line")
   # Une même session logtest garde la mémoire des alertes : nécessaire pour tester la corrélation 100140.
-  body=$(jq -c --arg s "$SESSION" '{event: (.log|tojson), log_format: "json", location: (.location // "EventChannel")}
+  body=$(jq -c --arg s "$SESSION" '{event: (.log|tojson),
+          log_format: (if (.location // "EventChannel") == "EventChannel" then "eventchannel" else "json" end),
+          location: (.location // "EventChannel")}
          + (if $s == "" then {} else {token: $s} end)' <<<"$line")
   resp=$(curl -sk -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -X PUT "$API/logtest" -d "$body")
   SESSION=$(jq -r '.data.token // empty' <<<"$resp")

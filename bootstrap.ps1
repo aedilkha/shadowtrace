@@ -77,8 +77,12 @@ Write-Host "  Disques : $(($drives | ForEach-Object { "$($_.Name) $($_.FreeGB) G
 Write-Host "  -> Lab installé sur $DataDrive ($InstallDir)"
 if (-not $SkipChecks) {
   if ($ramGB -lt 15) { Warn "Moins de 16 Go de RAM : on réduit les VM à 4 Go."; $env:ST_WIN_RAM = "4096"; $env:ST_WAZUH_RAM = "4096" }
-  if ($freeGB -lt 70) { Warn "Il faut au moins 70 Go libres sur $DataDrive (idéalement 90 : image Windows ~20 Go + VM Windows ~35 Go + VM Wazuh ~15 Go). Libère de la place puis relance."; Stop-Transcript; exit 1 }
-  if ($freeGB -lt 90) { Warn "$freeGB Go libres sur $DataDrive : ça passe, mais c'est juste. Évite d'installer autre chose sur ce disque pendant l'installation." }
+  # Ne compter que ce qui reste à installer
+  $needMin = 70; $needIdeal = 90
+  if (Test-Path "$DataDrive\ShadowTrace-data\VMs\st-wazuh") { $needMin -= 15; $needIdeal -= 20 }
+  if (Test-Path "$DataDrive\ShadowTrace-data\VMs\st-ws-fin-042") { $needMin = 5; $needIdeal = 10 }
+  if ($freeGB -lt $needMin) { Warn "Il faut au moins $needMin Go libres sur $DataDrive (idéalement $needIdeal) pour ce qui reste à installer. Libère de la place puis relance."; Stop-Transcript; exit 1 }
+  if ($freeGB -lt $needIdeal) { Warn "$freeGB Go libres sur $DataDrive : ça passe, mais c'est juste. Évite d'installer autre chose sur ce disque pendant l'installation." }
   if (-not $cpu.VirtualizationFirmwareEnabled -and -not (Get-CimInstance Win32_ComputerSystem).HypervisorPresent) {
     Warn "La virtualisation est DÉSACTIVÉE dans le BIOS. Redémarre, entre dans le BIOS (Suppr/F2), active 'Intel VT-x' ou 'AMD SVM', puis relance INSTALL.bat."
     Stop-Transcript; exit 1

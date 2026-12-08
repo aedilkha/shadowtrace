@@ -26,7 +26,7 @@ for f in "$REPO_DIR"/rules/*.xml; do
   echo "  -> $(basename "$f")"
 done
 dc exec -T "$SVC" chown -R wazuh:wazuh /var/ossec/etc/rules/
-dc exec -T "$SVC" chmod 660 /var/ossec/etc/rules/*.xml
+dc exec -T "$SVC" sh -c 'chmod 660 /var/ossec/etc/rules/*.xml'
 
 echo "[3/4] Test de syntaxe (wazuh-analysisd -t)"
 if ! dc exec -T "$SVC" /var/ossec/bin/wazuh-analysisd -t; then

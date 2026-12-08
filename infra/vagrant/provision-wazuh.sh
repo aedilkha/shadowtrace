@@ -3,6 +3,13 @@
 set -euo pipefail
 REPO=/vagrant
 
+# Après un arrêt brutal, GRUB attend une touche indéfiniment : on force un démarrage automatique.
+if ! grep -q '^GRUB_RECORDFAIL_TIMEOUT=' /etc/default/grub; then
+  echo 'GRUB_RECORDFAIL_TIMEOUT=5' >> /etc/default/grub
+  sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=2/' /etc/default/grub
+  update-grub || true
+fi
+
 echo "=== [ShadowTrace] 1/4 Installation de Wazuh ==="
 bash "$REPO/infra/wazuh/install-wazuh-docker.sh"
 

@@ -143,6 +143,21 @@ $env:ST_VM_FOLDER = "$DataDrive\ShadowTrace-data\VMs"
 Ok "Images Vagrant : $env:VAGRANT_HOME | Disques des VM : $env:ST_VM_FOLDER"
 # VirtualBox ne supporte pas deux services VBoxSVC (un normal + un admin) en même temps : E_ACCESSDENIED.
 # On ferme toute instance déjà ouverte pour que tout passe par le même service (celui de ce script admin).
+# Mais d'abord on éteint PROPREMENT les VM du lab déjà allumées (couper VBoxSVC les tuerait net).
+$running = (& $VBoxManage list runningvms 2>$null) | ForEach-Object { if ($_ -match '^"(st-[^"]+)"') { $Matches[1] } }
+foreach ($vm in $running) {
+  Write-Host "  arrêt propre de $vm..."
+  & $VBoxManage controlvm $vm acpipowerbutton 2>$null | Out-Null
+}
+for ($i = 0; $i -lt 36 -and $running; $i++) {
+  Start-Sleep 5
+  $still = (& $VBoxManage list runningvms 2>$null) -match '"st-'
+  if (-not $still) { break }
+}
+if ((& $VBoxManage list runningvms 2>$null) -match '"st-') {
+  Warn "Une VM du lab ne s'est pas éteinte. Ferme-la depuis VirtualBox (Fichier > Fermer > Envoyer le signal d'extinction) puis relance INSTALL.bat."
+  Stop-Transcript; exit 1
+}
 Get-Process VirtualBox, VirtualBoxVM, VBoxSVC, VBoxSDS -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep 3
 Push-Location $InstallDir
